@@ -55,15 +55,6 @@ Future<void> main() async {
     return false;
   };
 
-  unawaited(
-    adService.runConsentFlowIfRequired().then((AdConsentStatus status) {
-      final bool granted =
-          status == AdConsentStatus.notRequired ||
-          status == AdConsentStatus.obtained;
-      return analyticsService.setConsentGranted(granted);
-    }),
-  );
-
   runApp(
     PekSoftRadioApp(
       overrides: <Override>[
@@ -75,6 +66,22 @@ Future<void> main() async {
       ],
     ),
   );
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(
+      adService
+          .runConsentFlowIfRequired()
+          .then((AdConsentStatus status) {
+            final bool granted =
+                status == AdConsentStatus.notRequired ||
+                status == AdConsentStatus.obtained;
+            return analyticsService.setConsentGranted(granted);
+          })
+          .catchError((Object e) {
+            debugPrint('Ad consent flow skipped: $e');
+          }),
+    );
+  });
 }
 
 Future<GenreMap> _loadGenreMap() async {

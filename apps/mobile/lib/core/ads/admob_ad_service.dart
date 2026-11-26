@@ -61,37 +61,53 @@ class AdMobAdService implements AdService {
       ConsentInformation.instance.requestConsentInfoUpdate(
         params,
         () async {
-          ConsentForm.loadAndShowConsentFormIfRequired((
-            FormError? formError,
-          ) async {
-            final ConsentStatus status = await ConsentInformation.instance
-                .getConsentStatus();
-            final bool allowed = await ConsentInformation.instance
-                .canRequestAds();
-            _canRequestAds = allowed;
-            _consentStatus = switch (status) {
-              ConsentStatus.notRequired => AdConsentStatus.notRequired,
-              ConsentStatus.obtained => AdConsentStatus.obtained,
-              ConsentStatus.required => AdConsentStatus.required,
-              ConsentStatus.unknown => AdConsentStatus.unknown,
-            };
+          try {
+            ConsentForm.loadAndShowConsentFormIfRequired((
+              FormError? formError,
+            ) async {
+              try {
+                final ConsentStatus status = await ConsentInformation.instance
+                    .getConsentStatus();
+                final bool allowed = await ConsentInformation.instance
+                    .canRequestAds();
+                _canRequestAds = allowed;
+                _consentStatus = switch (status) {
+                  ConsentStatus.notRequired => AdConsentStatus.notRequired,
+                  ConsentStatus.obtained => AdConsentStatus.obtained,
+                  ConsentStatus.required => AdConsentStatus.required,
+                  ConsentStatus.unknown => AdConsentStatus.unknown,
+                };
+                if (_canRequestAds && !_sdkInitialized) {
+                  await MobileAds.instance.initialize();
+                  _sdkInitialized = true;
+                }
+              } catch (_) {
+                // Non-fatal: leave ads disabled or fallback cleanly if UMP/AdMob init fails.
+              } finally {
+                if (!completer.isCompleted) {
+                  completer.complete(_consentStatus);
+                }
+              }
+            });
+          } catch (_) {
+            if (!completer.isCompleted) {
+              completer.complete(_consentStatus);
+            }
+          }
+        },
+        (FormError error) async {
+          try {
+            _canRequestAds = await ConsentInformation.instance.canRequestAds();
             if (_canRequestAds && !_sdkInitialized) {
               await MobileAds.instance.initialize();
               _sdkInitialized = true;
             }
+          } catch (_) {
+            // Non-fatal: fallback cleanly on consent update error.
+          } finally {
             if (!completer.isCompleted) {
               completer.complete(_consentStatus);
             }
-          });
-        },
-        (FormError error) async {
-          _canRequestAds = await ConsentInformation.instance.canRequestAds();
-          if (_canRequestAds && !_sdkInitialized) {
-            await MobileAds.instance.initialize();
-            _sdkInitialized = true;
-          }
-          if (!completer.isCompleted) {
-            completer.complete(_consentStatus);
           }
         },
       );
