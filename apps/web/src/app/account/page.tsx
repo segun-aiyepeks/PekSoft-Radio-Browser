@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { FEATURE_FLAGS } from '@peksoft/shared';
-import { toast } from 'sonner';
+import { ExternalLink } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { useMockSession } from '@/components/mock-session-provider';
 import { AppShell } from '@/components/radio/app-shell';
@@ -12,11 +11,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
-import { cancelPaystackSubscription } from '@/lib/billing-api';
+import { GOOGLE_PLAY_SUBSCRIPTIONS_URL } from '@/lib/mobile-links';
 
 export default function AccountPage() {
-  const { user, isPlus, entitlement, getIdToken, refreshEntitlement, signOut } =
-    useAuth();
+  const { user, isPlus, entitlement, signOut } = useAuth();
   const {
     dataSaver,
     workingNowDefault,
@@ -24,28 +22,8 @@ export default function AccountPage() {
     setWorkingNowDefault,
   } = useMockSession();
 
-  const [cancelling, setCancelling] = useState(false);
-
   const displayName = user?.displayName || user?.email || 'Guest Listener';
   const initials = displayName.slice(0, 2).toUpperCase();
-
-  const handleCancelSubscription = async () => {
-    if (!user) return;
-    setCancelling(true);
-    try {
-      const token = await getIdToken();
-      if (!token) throw new Error('Not authenticated');
-      await cancelPaystackSubscription(token);
-      await refreshEntitlement();
-      toast.success('Subscription cancelled.');
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Unable to cancel subscription.',
-      );
-    } finally {
-      setCancelling(false);
-    }
-  };
 
   return (
     <AppShell>
@@ -114,7 +92,7 @@ export default function AccountPage() {
               <p className="text-xs text-muted-foreground">
                 {entitlement?.expiresAt
                   ? `Renews / expires: ${new Date(entitlement.expiresAt).toLocaleDateString()}`
-                  : 'Every station stays free forever.'}
+                  : 'Plus subscriptions are billed via Google Play on the Android app (iOS & web billing coming in a future update).'}
               </p>
               <p className="text-xs text-muted-foreground">
                 Cross-platform Android unlock flag:{' '}
@@ -124,17 +102,19 @@ export default function AccountPage() {
 
             <div className="flex gap-2">
               {isPlus ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={cancelling}
-                  onClick={handleCancelSubscription}
+                <a
+                  href={GOOGLE_PLAY_SUBSCRIPTIONS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                 >
-                  {cancelling ? 'Cancelling…' : 'Cancel Subscription'}
-                </Button>
+                  <Button type="button" variant="outline">
+                    Manage in Google Play
+                    <ExternalLink className="size-3.5" />
+                  </Button>
+                </a>
               ) : (
                 <Link href="/checkout">
-                  <Button variant="signal">Subscribe to Plus</Button>
+                  <Button variant="signal">Get Plus on Android</Button>
                 </Link>
               )}
             </div>

@@ -155,11 +155,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">
-                Zero ads, unlimited favourites &amp; power filters.
+                Zero ads &amp; unlimited favourites on Android.
               </p>
               <Link href="/pricing" className="mt-3 block">
                 <Button size="sm" variant="signal" className="w-full">
-                  Upgrade to Plus
+                  Get Plus on Android
                 </Button>
               </Link>
             </div>

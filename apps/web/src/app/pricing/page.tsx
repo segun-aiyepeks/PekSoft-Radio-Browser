@@ -6,7 +6,6 @@ import { Check } from 'lucide-react';
 import { PLAN_FEATURE_GATES } from '@peksoft/shared';
 import { SlidingNumber } from '@/components/motion-primitives/sliding-number';
 import { AppShell } from '@/components/radio/app-shell';
-import { LazyBorderTrail, LazySpotlight } from '@/components/radio/lazy-effects';
 import {
   PlanToggle,
   type WebBillingPeriod,
@@ -73,10 +72,8 @@ export default function PricingPage() {
             </CardContent>
           </Card>
 
-          <Card className="relative overflow-hidden border-[var(--color-accent)]">
-            <LazyBorderTrail className="bg-[var(--color-accent)]" size={64} />
-            <LazySpotlight className="from-amber-400/15 to-transparent" />
-            <CardHeader className="relative z-10">
+          <Card className="border-[var(--color-accent)]">
+            <CardHeader>
               <CardTitle>PekSoft Plus</CardTitle>
               <CardDescription>
                 Ad-free listening, unlimited library, and power controls.
@@ -89,7 +86,7 @@ export default function PricingPage() {
                 </span>
               </div>
             </CardHeader>
-            <CardContent className="relative z-10 space-y-4">
+            <CardContent className="space-y-4">
               <ul className="space-y-2 text-sm">
                 {[
                   'Zero banner or audio ads',
@@ -103,9 +100,13 @@ export default function PricingPage() {
                   </li>
                 ))}
               </ul>
+              <p className="text-xs text-muted-foreground">
+                Billed via Google Play on the PekSoft Radio Android app. iOS
+                &amp; web billing coming in a future update.
+              </p>
               <Link href={`/checkout?period=${period}`} className="block">
                 <Button variant="signal" size="lg" className="w-full">
-                  Upgrade to Plus (₦{numericPrice.toLocaleString()} {priceUnit})
+                  Get Plus on Android (₦{numericPrice.toLocaleString()} {priceUnit})
                 </Button>
               </Link>
             </CardContent>

@@ -80,7 +80,7 @@ const SECTION_11_KPIS = [
   {
     name: 'Free to Plus Conversion',
     target: '>= 2.0%',
-    source: 'Google Play Billing · Paystack (`purchase_success`)',
+    source: 'Google Play Billing (`purchase_success`)',
     description: 'Active listeners upgrading to PekSoft Plus.',
   },
   {

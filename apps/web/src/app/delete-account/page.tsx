@@ -74,10 +74,9 @@ export default function DeleteAccountPage() {
           </ul>
           <p className="pt-2 text-xs text-muted-foreground">
             <strong>Retention note:</strong> Billing transaction records held by
-            Google Play or Paystack may be retained by those payment processors
-            as required by financial and tax regulations. Cancel any active
-            Google Play subscription in Google Play Store settings to stop
-            future renewals.
+            Google Play may be retained by Google as required by financial and
+            tax regulations. Cancel any active Google Play subscription in
+            Google Play Store settings to stop future renewals.
           </p>
         </section>
       </article>

@@ -3,10 +3,8 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Loader2, Lock, ShieldCheck } from 'lucide-react';
-import { FEATURE_FLAGS, type BillingPlanPeriod } from '@peksoft/shared';
-import { toast } from 'sonner';
-import { useAuth } from '@/components/auth/auth-provider';
+import { Download, ExternalLink, ShieldCheck, Smartphone } from 'lucide-react';
+import type { BillingPlanPeriod } from '@peksoft/shared';
 import { AppShell } from '@/components/radio/app-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,61 +15,40 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { initializePaystackCheckout } from '@/lib/billing-api';
+import {
+  ANDROID_APK_DOWNLOAD_URL,
+  GOOGLE_PLAY_URL,
+} from '@/lib/mobile-links';
 
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const initialPeriod: BillingPlanPeriod =
     searchParams.get('period') === 'monthly' ? 'monthly' : 'annual';
 
-  const { user, getIdToken } = useAuth();
   const [period, setPeriod] = useState<BillingPlanPeriod>(initialPeriod);
-  const [submitting, setSubmitting] = useState(false);
-
   const amount = period === 'annual' ? '₦12,000 / year' : '₦1,500 / month';
-
-  const handlePaystack = async () => {
-    if (!user) {
-      toast.info('Please sign in first to link Plus to your account.');
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const token = await getIdToken();
-      if (!token) throw new Error('Missing auth token');
-      const callbackUrl = `${window.location.origin}/checkout/callback`;
-      const { authorizationUrl } = await initializePaystackCheckout(token, {
-        period,
-        callbackUrl,
-      });
-      window.location.assign(authorizationUrl);
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Unable to start Paystack checkout.',
-      );
-      setSubmitting(false);
-    }
-  };
 
   return (
     <div className="mx-auto max-w-lg space-y-6 py-4">
       <div>
         <Badge variant="outline" className="mb-2">
-          PAYSTACK TEST MODE
+          ANDROID · GOOGLE PLAY
         </Badge>
         <h1 className="font-heading text-3xl font-bold tracking-tight">
-          Checkout — PekSoft Plus
+          Get PekSoft Plus on Android
         </h1>
         <p className="text-sm text-muted-foreground">
-          Complete your subscription securely via Paystack.
+          Subscriptions are billed securely through Google Play inside the
+          PekSoft Radio Android app.
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Select Billing Period</CardTitle>
+          <CardTitle>Upgrade on the Android App</CardTitle>
           <CardDescription>
-            Cancel anytime from Account &amp; Settings.
+            Choose a plan to preview, then complete your subscription on
+            Android via Google Play.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -98,43 +75,61 @@ function CheckoutContent() {
               <span>{amount}</span>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Cross-platform Android unlock:{' '}
-              <strong>
-                {FEATURE_FLAGS.crossPlatformEntitlements ? 'ON' : 'OFF'}
-              </strong>{' '}
-              (web purchases unlock web features until Google Play policy
-              confirmation).
+              PekSoft Plus is currently available exclusively on Android via
+              Google Play. iPhone (iOS) and web billing are planned for a future
+              update — you can still stream all 40,000+ stations free on the
+              web.
             </p>
           </div>
 
-          {!user ? (
-            <Link href="/auth" className="block">
-              <Button variant="signal" size="lg" className="w-full">
-                Sign In to Continue
-              </Button>
-            </Link>
-          ) : (
-            <Button
-              type="button"
-              variant="signal"
-              size="lg"
-              className="w-full"
-              disabled={submitting}
-              onClick={handlePaystack}
+          <div className="space-y-2.5">
+            <a
+              href={GOOGLE_PLAY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block"
             >
-              {submitting ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Lock className="size-4" />
-              )}
-              Pay {amount} with Paystack
-            </Button>
-          )}
+              <Button variant="signal" size="lg" className="w-full">
+                <Smartphone className="size-4" />
+                Open on Google Play
+                <ExternalLink className="size-4" />
+              </Button>
+            </a>
 
-          <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <ShieldCheck className="size-3.5 text-[var(--color-success)]" />
-            Secured by Paystack · Test keys only
-          </p>
+            <a
+              href={ANDROID_APK_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block"
+            >
+              <Button variant="outline" size="lg" className="w-full">
+                <Download className="size-4" />
+                Download Latest Android APK
+              </Button>
+            </a>
+          </div>
+
+          <ol className="space-y-1.5 rounded-xl border border-border bg-background p-4 text-xs text-muted-foreground">
+            <li>1. Install PekSoft Radio Browser on your Android phone.</li>
+            <li>2. Sign in with your Google account.</li>
+            <li>
+              3. Open <strong className="text-foreground">Plus</strong> in the
+              app to subscribe with Google Play.
+            </li>
+          </ol>
+
+          <div className="flex items-center justify-between pt-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <ShieldCheck className="size-3.5 text-[var(--color-success)]" />
+              Billed securely by Google Play
+            </span>
+            <Link
+              href="/home"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              Listen Free on Web
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -144,7 +139,13 @@ function CheckoutContent() {
 export default function CheckoutPage() {
   return (
     <AppShell>
-      <Suspense fallback={<div className="py-12 text-center text-sm text-muted-foreground">Loading checkout…</div>}>
+      <Suspense
+        fallback={
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            Loading checkout…
+          </div>
+        }
+      >
         <CheckoutContent />
       </Suspense>
     </AppShell>

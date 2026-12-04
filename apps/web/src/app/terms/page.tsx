@@ -54,13 +54,16 @@ export default function TermsOfServicePage() {
           <h2 className="text-lg font-semibold">3. PekSoft Plus Subscriptions</h2>
           <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
             <li>
-              Android subscriptions are billed and managed through Google Play
-              Billing. You may cancel anytime in Google Play Store settings.
+              PekSoft Plus subscriptions are currently billed and managed
+              exclusively through Google Play Billing inside the PekSoft Radio
+              Android app. You may cancel anytime in Google Play Store
+              settings; access continues through the end of the current billing
+              period.
             </li>
             <li>
-              Web subscriptions are billed and managed through Paystack. You may
-              cancel anytime from your Account or Pricing page; access continues
-              through the end of the current billing period.
+              Web and iOS (iPhone) billing for Plus are planned for future
+              releases. All 40,000+ radio stations remain free to stream on the
+              web.
             </li>
             <li>
               Downgrading from Plus to Free never deletes your saved favourites

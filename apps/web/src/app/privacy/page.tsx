@@ -49,9 +49,9 @@ export default function PrivacyPolicyPage() {
             </li>
             <li>
               <strong>Subscriptions &amp; billing:</strong> Processed by Google
-              Play Billing (Android) or Paystack (Web). We store subscription
-              status, plan tier, expiry timestamp, and provider tokens — we
-              never store full payment card numbers.
+              Play Billing (Android). We store subscription status, plan tier,
+              expiry timestamp, and provider tokens — we never store full
+              payment card numbers.
             </li>
             <li>
               <strong>Diagnostics &amp; analytics (consent-gated):</strong> With

@@ -405,7 +405,7 @@ export default async function LandingPage() {
                     PekSoft Radio Plus
                   </h3>
                   <p className="font-heading text-3xl font-bold text-foreground">
-                    ₦1,200{' '}
+                    ₦1,500{' '}
                     <span className="text-sm font-normal text-muted-foreground">
                       / month (or ₦12,000 / yr)
                     </span>
@@ -423,10 +423,14 @@ export default async function LandingPage() {
                       </li>
                     ))}
                   </ul>
+                  <p className="text-xs text-muted-foreground">
+                    Available on Android via Google Play (iOS &amp; web billing
+                    coming in a future update).
+                  </p>
                 </div>
                 <Link href="/pricing" className="mt-6 block">
                   <Button variant="signal" size="lg" className="w-full">
-                    Upgrade to Plus
+                    Get Plus on Android
                   </Button>
                 </Link>
               </Card>
