@@ -10,11 +10,13 @@ import {
 } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
@@ -84,6 +86,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    void getRedirectResult(auth).catch(() => {});
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setLoading(false);
@@ -107,11 +111,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!auth) {
       return { error: 'Firebase Web SDK is not configured in this environment.' };
     }
+    const provider = createGoogleProvider();
     try {
-      await signInWithPopup(auth, createGoogleProvider());
+      await signInWithPopup(auth, provider);
       return {};
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      if (
+        msg.includes('auth/popup-blocked') ||
+        msg.includes('auth/operation-not-supported-in-this-environment')
+      ) {
+        try {
+          await signInWithRedirect(auth, provider);
+          return {};
+        } catch (redirectErr) {
+          const redirectMsg =
+            redirectErr instanceof Error
+              ? redirectErr.message
+              : String(redirectErr);
+          return { error: mapFirebaseAuthError(redirectMsg) };
+        }
+      }
       return { error: mapFirebaseAuthError(msg) };
     }
   }, []);

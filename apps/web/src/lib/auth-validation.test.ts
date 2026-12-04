@@ -47,6 +47,12 @@ describe('auth-validation', () => {
     expect(mapFirebaseAuthError('auth/email-already-in-use')).toBe(
       'An account with this email already exists. Try signing in.',
     );
+    expect(mapFirebaseAuthError('auth/unauthorized-domain')).toBe(
+      'This domain is not authorized for Google sign-in yet. Add it in Firebase Authentication settings.',
+    );
+    expect(mapFirebaseAuthError('auth/popup-blocked')).toBe(
+      'Pop-up was blocked by your browser. Allow pop-ups or try again.',
+    );
     expect(mapFirebaseAuthError('unknown-error')).toBe(
       'Authentication failed. Please try again.',
     );

@@ -27,6 +27,13 @@ export function AdSlot({
   const { consentStatus, adsenseClientId } = useAdConsent();
   const pushedRef = useRef(false);
 
+  const resolvedSlotId =
+    slotId ||
+    (variant === 'card'
+      ? process.env.NEXT_PUBLIC_ADSENSE_CARD_SLOT?.trim()
+      : process.env.NEXT_PUBLIC_ADSENSE_BANNER_SLOT?.trim()) ||
+    null;
+
   const visible = shouldRenderWebAds({
     isPlus,
     consentStatus,
@@ -34,16 +41,21 @@ export function AdSlot({
   });
 
   useEffect(() => {
-    if (!visible || !adsenseClientId || !slotId || pushedRef.current) return;
+    if (!visible || !adsenseClientId || !resolvedSlotId || pushedRef.current)
+      return;
     try {
       (window.adsbygoogle = window.adsbygoogle || []).push({});
       pushedRef.current = true;
     } catch {
       // Ignore AdSense push errors in dev/blocked environments
     }
-  }, [adsenseClientId, slotId, visible]);
+  }, [adsenseClientId, resolvedSlotId, visible]);
 
   if (!visible) return null;
+
+  if (!(adsenseClientId && resolvedSlotId) && process.env.NODE_ENV !== 'development') {
+    return null;
+  }
 
   // Reserved fixed dimensions prevent Cumulative Layout Shift (CLS = 0) and
   // the slot is intentionally never animated.
@@ -59,7 +71,7 @@ export function AdSlot({
         className,
       )}
     >
-      {adsenseClientId && slotId ? (
+      {adsenseClientId && resolvedSlotId ? (
         <ins
           className="adsbygoogle block w-full"
           style={{
@@ -67,7 +79,7 @@ export function AdSlot({
             minHeight: variant === 'card' ? '230px' : '72px',
           }}
           data-ad-client={adsenseClientId}
-          data-ad-slot={slotId}
+          data-ad-slot={resolvedSlotId}
           data-ad-format="auto"
           data-full-width-responsive="true"
         />

@@ -35,6 +35,11 @@ export const metadata: Metadata = {
     description: 'Every radio station in the world, one tap away.',
     images: ['/opengraph-image'],
   },
+  other: {
+    'google-adsense-account':
+      process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID?.trim() ||
+      'ca-pub-1076702917123958',
+  },
 };
 
 export default function RootLayout({

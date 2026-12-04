@@ -75,6 +75,18 @@ export function mapFirebaseAuthError(codeOrMessage: string): string {
   if (codeOrMessage.includes('auth/popup-closed-by-user')) {
     return 'Google sign-in was cancelled before completing.';
   }
+  if (codeOrMessage.includes('auth/cancelled-popup-request')) {
+    return 'Google sign-in was cancelled before completing.';
+  }
+  if (codeOrMessage.includes('auth/popup-blocked')) {
+    return 'Pop-up was blocked by your browser. Allow pop-ups or try again.';
+  }
+  if (codeOrMessage.includes('auth/unauthorized-domain')) {
+    return 'This domain is not authorized for Google sign-in yet. Add it in Firebase Authentication settings.';
+  }
+  if (codeOrMessage.includes('auth/account-exists-with-different-credential')) {
+    return 'An account already exists with this email using a different sign-in method.';
+  }
   if (codeOrMessage.includes('auth/network-request-failed')) {
     return 'Network error. Check your connection and try again.';
   }
