@@ -29,6 +29,7 @@ class AdMobAdService implements AdService {
   AdConsentStatus _consentStatus = AdConsentStatus.unknown;
   bool _canRequestAds = false;
   bool _sdkInitialized = false;
+  final ValueNotifier<bool> _adsReady = ValueNotifier<bool>(false);
 
   @override
   AdConfig get config => _config;
@@ -43,6 +44,22 @@ class AdMobAdService implements AdService {
   bool get canRequestAds => _canRequestAds;
 
   @override
+  ValueListenable<bool> get adsReadyListenable => _adsReady;
+
+  Future<void> _initializeMobileAdsSdk() async {
+    if (_sdkInitialized) {
+      if (_canRequestAds && !_adsReady.value) {
+        _adsReady.value = true;
+      }
+      return;
+    }
+    await MobileAds.instance.initialize();
+    _sdkInitialized = true;
+    _canRequestAds = true;
+    _adsReady.value = true;
+  }
+
+  @override
   void notifyFirstSoundReached() {
     _policy.recordFirstSound();
   }
@@ -52,6 +69,7 @@ class AdMobAdService implements AdService {
     if (!_isSupportedPlatform || kIsWeb) {
       _consentStatus = AdConsentStatus.notRequired;
       _canRequestAds = false;
+      _adsReady.value = false;
       return _consentStatus;
     }
 
@@ -70,19 +88,26 @@ class AdMobAdService implements AdService {
                     .getConsentStatus();
                 final bool allowed = await ConsentInformation.instance
                     .canRequestAds();
-                _canRequestAds = allowed;
                 _consentStatus = switch (status) {
                   ConsentStatus.notRequired => AdConsentStatus.notRequired,
                   ConsentStatus.obtained => AdConsentStatus.obtained,
                   ConsentStatus.required => AdConsentStatus.required,
                   ConsentStatus.unknown => AdConsentStatus.unknown,
                 };
-                if (_canRequestAds && !_sdkInitialized) {
-                  await MobileAds.instance.initialize();
-                  _sdkInitialized = true;
+                // Outside EEA/UK or when no GDPR form is configured yet, UMP
+                // reports notRequired/unknown — allow SDK initialization unless
+                // consent is explicitly required and not granted.
+                final bool permitted =
+                    allowed || status != ConsentStatus.required;
+                _canRequestAds = permitted;
+                if (permitted) {
+                  await _initializeMobileAdsSdk();
                 }
               } catch (_) {
-                // Non-fatal: leave ads disabled or fallback cleanly if UMP/AdMob init fails.
+                // Non-fatal fallback: initialize MobileAds cleanly when UMP fails.
+                try {
+                  await _initializeMobileAdsSdk();
+                } catch (_) {}
               } finally {
                 if (!completer.isCompleted) {
                   completer.complete(_consentStatus);
@@ -90,6 +115,9 @@ class AdMobAdService implements AdService {
               }
             });
           } catch (_) {
+            try {
+              await _initializeMobileAdsSdk();
+            } catch (_) {}
             if (!completer.isCompleted) {
               completer.complete(_consentStatus);
             }
@@ -97,13 +125,19 @@ class AdMobAdService implements AdService {
         },
         (FormError error) async {
           try {
-            _canRequestAds = await ConsentInformation.instance.canRequestAds();
-            if (_canRequestAds && !_sdkInitialized) {
-              await MobileAds.instance.initialize();
-              _sdkInitialized = true;
+            final bool allowed = await ConsentInformation.instance
+                .canRequestAds();
+            final ConsentStatus status = await ConsentInformation.instance
+                .getConsentStatus();
+            final bool permitted = allowed || status != ConsentStatus.required;
+            _canRequestAds = permitted;
+            if (permitted) {
+              await _initializeMobileAdsSdk();
             }
           } catch (_) {
-            // Non-fatal: fallback cleanly on consent update error.
+            try {
+              await _initializeMobileAdsSdk();
+            } catch (_) {}
           } finally {
             if (!completer.isCompleted) {
               completer.complete(_consentStatus);
@@ -113,6 +147,9 @@ class AdMobAdService implements AdService {
       );
     } catch (_) {
       _consentStatus = AdConsentStatus.notRequired;
+      try {
+        await _initializeMobileAdsSdk();
+      } catch (_) {}
       if (!completer.isCompleted) {
         completer.complete(_consentStatus);
       }
@@ -120,7 +157,14 @@ class AdMobAdService implements AdService {
 
     return completer.future.timeout(
       const Duration(seconds: 5),
-      onTimeout: () => _consentStatus,
+      onTimeout: () async {
+        if (!_sdkInitialized) {
+          try {
+            await _initializeMobileAdsSdk();
+          } catch (_) {}
+        }
+        return _consentStatus;
+      },
     );
   }
 
@@ -196,7 +240,20 @@ class AdMobAdService implements AdService {
     }
 
     final String? unitId = _config.rewardedAdUnitId;
-    if (unitId == null || !_canRequestAds || !_isSupportedPlatform) {
+    if (unitId == null || !_isSupportedPlatform) {
+      return const Failure<Entitlement>(
+        AppFailure.network(
+          message: 'Rewarded ad is not available right now. Please try again.',
+        ),
+      );
+    }
+
+    if (!_sdkInitialized) {
+      try {
+        await _initializeMobileAdsSdk();
+      } catch (_) {}
+    }
+    if (!_canRequestAds) {
       return const Failure<Entitlement>(
         AppFailure.network(
           message: 'Rewarded ad is not available right now. Please try again.',
@@ -207,36 +264,38 @@ class AdMobAdService implements AdService {
     final Completer<Result<Entitlement>> completer =
         Completer<Result<Entitlement>>();
     try {
-      await RewardedAd.load(
+      await RewardedInterstitialAd.load(
         adUnitId: unitId,
         request: const AdRequest(),
-        rewardedAdLoadCallback: RewardedAdLoadCallback(
-          onAdLoaded: (RewardedAd ad) {
+        rewardedInterstitialAdLoadCallback: RewardedInterstitialAdLoadCallback(
+          onAdLoaded: (RewardedInterstitialAd ad) {
             bool earnedReward = false;
             ad.fullScreenContentCallback = FullScreenContentCallback(
-              onAdDismissedFullScreenContent: (RewardedAd ad) async {
-                ad.dispose();
-                if (!earnedReward && !completer.isCompleted) {
-                  completer.complete(
-                    const Failure<Entitlement>(
-                      AppFailure.validation(
-                        message:
-                            'Watch the full ad to unlock 24 hours of Plus features.',
-                      ),
-                    ),
-                  );
-                }
-              },
-              onAdFailedToShowFullScreenContent: (RewardedAd ad, AdError err) {
-                ad.dispose();
-                if (!completer.isCompleted) {
-                  completer.complete(
-                    Failure<Entitlement>(
-                      AppFailure.network(message: err.message),
-                    ),
-                  );
-                }
-              },
+              onAdDismissedFullScreenContent:
+                  (RewardedInterstitialAd ad) async {
+                    ad.dispose();
+                    if (!earnedReward && !completer.isCompleted) {
+                      completer.complete(
+                        const Failure<Entitlement>(
+                          AppFailure.validation(
+                            message:
+                                'Watch the full ad to unlock 24 hours of Plus features.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+              onAdFailedToShowFullScreenContent:
+                  (RewardedInterstitialAd ad, AdError err) {
+                    ad.dispose();
+                    if (!completer.isCompleted) {
+                      completer.complete(
+                        Failure<Entitlement>(
+                          AppFailure.network(message: err.message),
+                        ),
+                      );
+                    }
+                  },
             );
             ad.show(
               onUserEarnedReward:

@@ -169,7 +169,7 @@ final Provider<SyncRepository> syncRepositoryProvider =
     });
 
 final Provider<AdConfig> adConfigProvider = Provider<AdConfig>(
-  (ref) => const AdConfig(),
+  (ref) => AdConfig.production(),
 );
 
 final Provider<AdPolicy> adPolicyProvider = Provider<AdPolicy>(
@@ -188,6 +188,7 @@ final Provider<BillingService> billingServiceProvider =
       final GooglePlayBillingService service = GooglePlayBillingService(
         apiClient: ref.watch(apiClientProvider),
         entitlementRepository: ref.watch(entitlementRepositoryProvider),
+        authRepository: ref.watch(authRepositoryProvider),
       );
       ref.onDispose(service.dispose);
       return service;

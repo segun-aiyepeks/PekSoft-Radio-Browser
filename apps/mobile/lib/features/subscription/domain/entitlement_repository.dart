@@ -12,4 +12,12 @@ abstract interface class EntitlementRepository {
   Future<Result<Entitlement>> grantTemporaryRewardedPass({
     Duration duration = const Duration(hours: 24),
   });
+
+  /// Persists a Google Play subscription entitlement locally after Play
+  /// Billing confirmation so standalone/guest purchases unlock immediately
+  /// and survive app restarts.
+  Future<Result<Entitlement>> grantLocalGooglePlaySubscription({
+    required String productId,
+    DateTime? expiresAt,
+  });
 }

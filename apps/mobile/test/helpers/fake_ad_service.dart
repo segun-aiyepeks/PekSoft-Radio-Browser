@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:peksoft_radio/core/ads/ad_config.dart';
 import 'package:peksoft_radio/core/ads/ad_policy.dart';
 import 'package:peksoft_radio/core/ads/ad_service.dart';
@@ -22,6 +23,7 @@ class FakeAdService implements AdService {
 
   AdConsentStatus _consentStatus = AdConsentStatus.unknown;
   bool _canRequestAds = true;
+  final ValueNotifier<bool> _adsReady = ValueNotifier<bool>(false);
   int consentFlowCalls = 0;
   int interstitialsShown = 0;
   int rewardedAdsShown = 0;
@@ -37,6 +39,9 @@ class FakeAdService implements AdService {
 
   @override
   bool get canRequestAds => _canRequestAds;
+
+  @override
+  ValueListenable<bool> get adsReadyListenable => _adsReady;
 
   @override
   Future<AdConsentStatus> runConsentFlowIfRequired() async {

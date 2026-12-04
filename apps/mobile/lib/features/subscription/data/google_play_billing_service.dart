@@ -4,26 +4,50 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:peksoft_radio/core/domain/app_failure.dart';
 import 'package:peksoft_radio/core/domain/result.dart';
 import 'package:peksoft_radio/core/network/api_client.dart';
+import 'package:peksoft_radio/features/auth/domain/auth_repository.dart';
 import 'package:peksoft_radio/features/subscription/domain/billing_service.dart';
 import 'package:peksoft_radio/features/subscription/domain/entitlement.dart';
 import 'package:peksoft_radio/features/subscription/domain/entitlement_repository.dart';
 
 /// Production [BillingService] backed by `in_app_purchase` (`plus_monthly` and
-/// `plus_annual`), acknowledging purchases and verifying every purchase token
-/// server-side via `POST /v1/billing/google-play/verify`.
+/// `plus_annual`).
+///
+/// Uses hybrid verification:
+/// - When a remote backend (`API_BASE_URL`) is configured and the user is
+///   signed in, verifies the purchase token server-side via
+///   `POST /v1/billing/google-play/verify`, acknowledges with Google Play, and
+///   refreshes server entitlements.
+/// - For standalone / guest purchases (or when the backend is temporarily
+///   unreachable), acknowledges the Google Play purchase directly so Google
+///   Play settles the subscription and never auto-refunds after 3 days, then
+///   persists the Plus entitlement locally.
 class GooglePlayBillingService implements BillingService {
   GooglePlayBillingService({
     required this.apiClient,
     required this.entitlementRepository,
+    this.authRepository,
     InAppPurchase? inAppPurchase,
   }) : _iapOverride = inAppPurchase;
 
   final ApiClient apiClient;
   final EntitlementRepository entitlementRepository;
+  final AuthRepository? authRepository;
   final InAppPurchase? _iapOverride;
 
   ApiClient get _apiClient => apiClient;
   EntitlementRepository get _entitlementRepository => entitlementRepository;
+  AuthRepository? get _authRepository => authRepository;
+
+  bool get _shouldAttemptServerVerification {
+    if (!_apiClient.isRemoteConfigured) {
+      return false;
+    }
+    final AuthRepository? auth = _authRepository;
+    if (auth == null) {
+      return true;
+    }
+    return auth.currentUser != null;
+  }
 
   InAppPurchase get _iap => _iapOverride ?? InAppPurchase.instance;
 
@@ -168,41 +192,101 @@ class GooglePlayBillingService implements BillingService {
   Future<void> _verifyAndAcknowledge(PurchaseDetails purchase) async {
     final String purchaseToken =
         purchase.verificationData.serverVerificationData;
-    final Result<Map<String, dynamic>> verifyRes = await _apiClient
-        .verifyGooglePlayPurchase(
+    if (purchaseToken.isEmpty) {
+      _updatesController.add(
+        BillingPurchaseUpdate(
+          state: BillingPurchaseState.error,
           productId: purchase.productID,
-          purchaseToken: purchaseToken,
-        );
-
-    switch (verifyRes) {
-      case Success<Map<String, dynamic>>():
-        if (purchase.pendingCompletePurchase) {
-          await _iap.completePurchase(purchase);
-        }
-        final Result<Entitlement> refreshed = await _entitlementRepository
-            .refreshEntitlement();
-        final Entitlement? entitlement = switch (refreshed) {
-          Success<Entitlement>(:final data) => data,
-          Failure<Entitlement>() => null,
-        };
-        _updatesController.add(
-          BillingPurchaseUpdate(
-            state: purchase.status == PurchaseStatus.restored
-                ? BillingPurchaseState.restored
-                : BillingPurchaseState.verified,
-            productId: purchase.productID,
-            entitlement: entitlement,
+          error: const AppFailure.validation(
+            message: 'Missing Google Play purchase token.',
           ),
-        );
-      case Failure<Map<String, dynamic>>(:final error):
-        _updatesController.add(
-          BillingPurchaseUpdate(
-            state: BillingPurchaseState.error,
-            productId: purchase.productID,
-            error: error,
-          ),
-        );
+        ),
+      );
+      return;
     }
+
+    if (_shouldAttemptServerVerification) {
+      final Result<Map<String, dynamic>> verifyRes = await _apiClient
+          .verifyGooglePlayPurchase(
+            productId: purchase.productID,
+            purchaseToken: purchaseToken,
+          );
+
+      switch (verifyRes) {
+        case Success<Map<String, dynamic>>():
+          await _acknowledgePurchase(purchase);
+          final Result<Entitlement> refreshed = await _entitlementRepository
+              .refreshEntitlement();
+          Entitlement? entitlement = switch (refreshed) {
+            Success<Entitlement>(:final data) => data,
+            Failure<Entitlement>() => null,
+          };
+          if (entitlement == null || !entitlement.tier.isPlus) {
+            final Result<Entitlement> localGrant = await _entitlementRepository
+                .grantLocalGooglePlaySubscription(
+                  productId: purchase.productID,
+                );
+            if (localGrant case Success<Entitlement>(:final data)) {
+              entitlement = data;
+            }
+          }
+          _emitConfirmed(purchase, entitlement);
+          return;
+        case Failure<Map<String, dynamic>>(:final error):
+          if (_isExplicitServerRejection(error)) {
+            _updatesController.add(
+              BillingPurchaseUpdate(
+                state: BillingPurchaseState.error,
+                productId: purchase.productID,
+                error: error,
+              ),
+            );
+            return;
+          }
+          // Backend temporarily unreachable / 5xx — fall through to on-device
+          // acknowledgement so a valid Google Play payment is never refunded.
+      }
+    }
+
+    await _acknowledgePurchase(purchase);
+    final Result<Entitlement> localRes = await _entitlementRepository
+        .grantLocalGooglePlaySubscription(productId: purchase.productID);
+    final Entitlement? entitlement = switch (localRes) {
+      Success<Entitlement>(:final data) => data,
+      Failure<Entitlement>() => null,
+    };
+    _emitConfirmed(purchase, entitlement);
+  }
+
+  Future<void> _acknowledgePurchase(PurchaseDetails purchase) async {
+    if (purchase.pendingCompletePurchase) {
+      await _iap.completePurchase(purchase);
+    }
+  }
+
+  void _emitConfirmed(PurchaseDetails purchase, Entitlement? entitlement) {
+    _updatesController.add(
+      BillingPurchaseUpdate(
+        state: purchase.status == PurchaseStatus.restored
+            ? BillingPurchaseState.restored
+            : BillingPurchaseState.verified,
+        productId: purchase.productID,
+        entitlement: entitlement,
+      ),
+    );
+  }
+
+  bool _isExplicitServerRejection(AppFailure error) {
+    return switch (error) {
+      NetworkFailure(:final statusCode) =>
+        statusCode != null &&
+            statusCode >= 400 &&
+            statusCode < 500 &&
+            statusCode != 401 &&
+            statusCode != 408 &&
+            statusCode != 429,
+      _ => false,
+    };
   }
 
   @override

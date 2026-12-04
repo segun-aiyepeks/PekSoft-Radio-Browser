@@ -54,7 +54,7 @@ android {
             manifestPlaceholders["admobAppId"] =
                 (project.findProperty("ADMOB_APP_ID") as String?)
                     ?: System.getenv("ADMOB_APP_ID")
-                    ?: "ca-app-pub-3940256099942544~3347511713"
+                    ?: "ca-app-pub-1076702917123958~4451539330"
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {

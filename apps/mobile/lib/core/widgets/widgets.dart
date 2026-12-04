@@ -1,4 +1,5 @@
 export 'ad_slot_placeholder.dart';
+export 'admob_banner_slot.dart';
 export 'country_flag_image.dart';
 export 'empty_state.dart';
 export 'error_state.dart';

@@ -60,7 +60,7 @@ class SubscriptionState {
   /// Official Google Play subscription management deep link for this app.
   Uri get manageSubscriptionUri => Uri.parse(
     'https://play.google.com/store/account/subscriptions'
-    '?sku=$selectedProductId&package=com.peksoft.radio',
+    '?package=com.peksoft.radio',
   );
 
   SubscriptionState copyWith({

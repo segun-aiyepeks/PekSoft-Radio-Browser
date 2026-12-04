@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:peksoft_radio/core/ads/ad_config.dart';
 import 'package:peksoft_radio/core/ads/ad_policy.dart';
 import 'package:peksoft_radio/core/ads/ad_service.dart';
 import 'package:peksoft_radio/core/ads/admob_ad_service.dart';
@@ -36,7 +37,11 @@ Future<void> main() async {
   final AppDatabase database = await databaseFuture;
   final GenreMap genreMap = await genreMapFuture;
   final AdPolicy adPolicy = AdPolicy();
-  final AdMobAdService adService = AdMobAdService(policy: adPolicy);
+  final AdConfig adConfig = AdConfig.production();
+  final AdMobAdService adService = AdMobAdService(
+    config: adConfig,
+    policy: adPolicy,
+  );
   final FirebaseAnalyticsService analyticsService = FirebaseAnalyticsService();
 
   FlutterError.onError = (FlutterErrorDetails details) {
@@ -61,6 +66,7 @@ Future<void> main() async {
         appDatabaseProvider.overrideWithValue(database),
         genreMapProvider.overrideWithValue(genreMap),
         adPolicyProvider.overrideWithValue(adPolicy),
+        adConfigProvider.overrideWithValue(adConfig),
         adServiceProvider.overrideWithValue(adService),
         analyticsServiceProvider.overrideWithValue(analyticsService),
       ],
@@ -113,19 +119,64 @@ class PekSoftRadioApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ProviderScope(
       overrides: overrides,
-      child: ValueListenableBuilder<ThemeMode>(
-        valueListenable: appThemeController,
-        builder: (context, themeMode, _) {
-          return MaterialApp.router(
-            title: 'PekSoft Radio Browser',
-            debugShowCheckedModeBanner: false,
-            themeMode: themeMode,
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
-            routerConfig: appRouter,
-          );
-        },
+      child: _BillingPurchaseObserver(
+        child: ValueListenableBuilder<ThemeMode>(
+          valueListenable: appThemeController,
+          builder: (context, themeMode, _) {
+            return MaterialApp.router(
+              title: 'PekSoft Radio Browser',
+              debugShowCheckedModeBanner: false,
+              themeMode: themeMode,
+              theme: AppTheme.light(),
+              darkTheme: AppTheme.dark(),
+              routerConfig: appRouter,
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+/// Keeps the Google Play Billing purchase stream active from app launch so
+/// pending or deferred subscriptions are acknowledged and unlocked immediately.
+class _BillingPurchaseObserver extends ConsumerStatefulWidget {
+  const _BillingPurchaseObserver({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_BillingPurchaseObserver> createState() =>
+      _BillingPurchaseObserverState();
+}
+
+class _BillingPurchaseObserverState
+    extends ConsumerState<_BillingPurchaseObserver> {
+  StreamSubscription<dynamic>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        _sub = ref.read(billingServiceProvider).purchaseUpdates.listen((_) {
+          if (mounted) {
+            ref.invalidate(featureGateProvider);
+          }
+        });
+      } catch (e) {
+        debugPrint('Billing stream observer skipped: $e');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sub?.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

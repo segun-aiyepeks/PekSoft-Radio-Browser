@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:peksoft_radio/core/database/app_database.dart';
+import 'package:peksoft_radio/core/domain/result.dart';
 import 'package:peksoft_radio/core/network/api_client.dart';
 import 'package:peksoft_radio/features/auth/domain/auth_repository.dart';
 import 'package:peksoft_radio/features/subscription/data/entitlement_repository_impl.dart';
@@ -252,6 +253,121 @@ void main() {
         await restoredFuture;
         expect(fakeIap.restoreCalls, 1);
         expect(updates.last.state, BillingPurchaseState.restored);
+      },
+    );
+
+    test(
+      'standalone guest purchase with local default API acknowledges directly and persists Plus locally',
+      () async {
+        final AppDatabase db = AppDatabase.inMemory();
+        addTearDown(db.close);
+
+        final _QueuedHttpClientAdapter adapter = _QueuedHttpClientAdapter();
+        final Dio dio = Dio(BaseOptions(baseUrl: 'http://10.0.2.2:4000'));
+        dio.httpClientAdapter = adapter;
+
+        final ApiClient apiClient = ApiClient(
+          dio: dio,
+          getIdToken: ({bool forceRefresh = false}) async => null,
+        );
+        final FakeAuthRepository guestAuth = FakeAuthRepository();
+        final EntitlementRepositoryImpl entRepo = EntitlementRepositoryImpl(
+          apiClient: apiClient,
+          authRepository: guestAuth,
+          database: db,
+        );
+        final _FakeInAppPurchase fakeIap = _FakeInAppPurchase();
+        final GooglePlayBillingService billing = GooglePlayBillingService(
+          apiClient: apiClient,
+          entitlementRepository: entRepo,
+          authRepository: guestAuth,
+          inAppPurchase: fakeIap,
+        );
+        addTearDown(billing.dispose);
+
+        await billing.loadProducts();
+        final Future<BillingPurchaseUpdate> verifiedFuture = billing
+            .purchaseUpdates
+            .firstWhere((u) => u.state == BillingPurchaseState.verified);
+
+        await billing.purchaseSubscription(BillingProductIds.plusMonthly);
+        final BillingPurchaseUpdate update = await verifiedFuture;
+
+        expect(apiClient.isRemoteConfigured, isFalse);
+        expect(adapter.requests, isEmpty);
+        expect(fakeIap.completedPurchases.length, 1);
+        expect(update.entitlement?.tier, EntitlementTier.pro);
+        expect(update.entitlement?.source, EntitlementSource.googlePlay);
+        expect(update.entitlement?.adsEnabled, isFalse);
+
+        // Reloading entitlement in guest mode preserves the active Google Play Plus tier
+        final Result<Entitlement> reloaded = await entRepo.getEntitlement();
+        expect(reloaded, isA<Success<Entitlement>>());
+        final Entitlement persisted = (reloaded as Success<Entitlement>).data;
+        expect(persisted.tier, EntitlementTier.pro);
+        expect(persisted.source, EntitlementSource.googlePlay);
+        expect(persisted.adsEnabled, isFalse);
+      },
+    );
+
+    test(
+      'falls back to on-device acknowledgement when remote backend is unreachable, but blocks explicit HTTP 400 rejection',
+      () async {
+        final AppDatabase db = AppDatabase.inMemory();
+        addTearDown(db.close);
+
+        final _QueuedHttpClientAdapter adapter = _QueuedHttpClientAdapter();
+        final Dio dio = Dio(BaseOptions(baseUrl: 'https://api.peksoft.test'));
+        dio.httpClientAdapter = adapter;
+
+        final ApiClient apiClient = ApiClient(
+          dio: dio,
+          getIdToken: ({bool forceRefresh = false}) async => 'jwt-ada',
+        );
+        final FakeAuthRepository auth = FakeAuthRepository(
+          initialUser: const AuthUser(
+            uid: 'uid-ada',
+            email: 'ada@example.com',
+            emailVerified: true,
+          ),
+        );
+        final EntitlementRepositoryImpl entRepo = EntitlementRepositoryImpl(
+          apiClient: apiClient,
+          authRepository: auth,
+          database: db,
+        );
+        final _FakeInAppPurchase fakeIap = _FakeInAppPurchase();
+        final GooglePlayBillingService billing = GooglePlayBillingService(
+          apiClient: apiClient,
+          entitlementRepository: entRepo,
+          authRepository: auth,
+          inAppPurchase: fakeIap,
+        );
+        addTearDown(billing.dispose);
+
+        await billing.loadProducts();
+
+        // 1. Backend explicitly rejects forged/invalid receipt with HTTP 400 -> error, not acknowledged
+        adapter.enqueueJson(400, <String, dynamic>{
+          'error': <String, dynamic>{'message': 'Invalid purchase token'},
+        });
+        final Future<BillingPurchaseUpdate> errorFuture = billing
+            .purchaseUpdates
+            .firstWhere((u) => u.state == BillingPurchaseState.error);
+        await billing.purchaseSubscription(BillingProductIds.plusAnnual);
+        final BillingPurchaseUpdate errUpdate = await errorFuture;
+        expect(errUpdate.state, BillingPurchaseState.error);
+        expect(fakeIap.completedPurchases, isEmpty);
+
+        // 2. Backend offline (empty adapter queue throws connectionError) -> acknowledges & unlocks locally
+        final Future<BillingPurchaseUpdate> verifiedFuture = billing
+            .purchaseUpdates
+            .firstWhere((u) => u.state == BillingPurchaseState.verified);
+        await billing.purchaseSubscription(BillingProductIds.plusAnnual);
+        final BillingPurchaseUpdate fallbackUpdate = await verifiedFuture;
+        expect(fakeIap.completedPurchases.length, 1);
+        expect(fallbackUpdate.entitlement?.tier, EntitlementTier.pro);
+        expect(fallbackUpdate.entitlement?.source, EntitlementSource.googlePlay);
       },
     );
   });

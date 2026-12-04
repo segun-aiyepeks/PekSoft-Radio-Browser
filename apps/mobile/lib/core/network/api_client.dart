@@ -69,6 +69,16 @@ class ApiClient {
   final TokenProvider getIdToken;
   final Dio _dio;
 
+  /// True when configured against a real remote API host rather than the
+  /// default emulator/local development loopback address.
+  bool get isRemoteConfigured {
+    final Uri? uri = Uri.tryParse(_dio.options.baseUrl);
+    if (uri == null || uri.host.isEmpty) return false;
+    return uri.host != '10.0.2.2' &&
+        uri.host != 'localhost' &&
+        uri.host != '127.0.0.1';
+  }
+
   Future<Result<Map<String, dynamic>>> getMe() async {
     return getJson('/v1/me');
   }

@@ -42,6 +42,21 @@ class _MutableEntitlementRepo implements EntitlementRepository {
     );
     return Success<Entitlement>(current);
   }
+
+  @override
+  Future<Result<Entitlement>> grantLocalGooglePlaySubscription({
+    required String productId,
+    DateTime? expiresAt,
+  }) async {
+    current = current.copyWith(
+      tier: EntitlementTier.pro,
+      status: EntitlementStatus.active,
+      source: EntitlementSource.googlePlay,
+      adsEnabled: false,
+      expiresAt: expiresAt ?? DateTime.now().add(const Duration(days: 30)),
+    );
+    return Success<Entitlement>(current);
+  }
 }
 
 Station _station(String id) => Station(

@@ -2,6 +2,11 @@
 
 Every radio station in the world, one tap away — powered by the community [Radio Browser API](https://www.radio-browser.info/).
 
+## Download & Live App
+
+- **Android APK (Latest v1.0.0 build 6):** [Download APK](https://github.com/segun-aiyepeks/PekSoft-Radio-Browser/releases/latest/download/peksoft-radio-browser-v1.0.0-build6.apk) · [All Releases](https://github.com/segun-aiyepeks/PekSoft-Radio-Browser/releases/latest)
+- **Web App:** [peksoft-radio-browser.netlify.app](https://peksoft-radio-browser.netlify.app)
+
 ## Repository Layout
 
 This is a monorepo combining TypeScript workspaces (`pnpm` + Turborepo) and the Flutter mobile app:

@@ -41,6 +41,28 @@ void main() {
         expect(releaseWithEnv.nativeAdUnitId, 'ca-app-pub-1111/3333');
         expect(releaseWithEnv.interstitialAdUnitId, 'ca-app-pub-1111/4444');
         expect(releaseWithEnv.rewardedAdUnitId, 'ca-app-pub-1111/5555');
+
+        final AdConfig prodRelease = AdConfig.production(isDebugMode: false);
+        expect(prodRelease.bannerAdUnitId, AdConfig.productionBannerId);
+        expect(
+          prodRelease.interstitialAdUnitId,
+          AdConfig.productionInterstitialId,
+        );
+        expect(
+          prodRelease.rewardedAdUnitId,
+          AdConfig.productionRewardedInterstitialId,
+        );
+
+        final AdConfig prodDebug = AdConfig.production(isDebugMode: true);
+        expect(prodDebug.bannerAdUnitId, AdConfig.googleTestAdaptiveBannerId);
+        expect(
+          prodDebug.interstitialAdUnitId,
+          AdConfig.googleTestInterstitialId,
+        );
+        expect(
+          prodDebug.rewardedAdUnitId,
+          AdConfig.googleTestRewardedInterstitialId,
+        );
       },
     );
 

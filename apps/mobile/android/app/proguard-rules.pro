@@ -28,3 +28,11 @@
 # Keep Google Mobile Ads / UMP / Firebase plugins
 -keep class io.flutter.plugins.googlemobileads.** { *; }
 -keep class io.flutter.plugins.firebase.** { *; }
+
+# Keep AndroidX Credential Manager & Google Identity (loaded via reflection by google_sign_in 7.x)
+-keep class androidx.credentials.** { *; }
+-keep class androidx.credentials.playservices.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class io.flutter.plugins.googlesignin.** { *; }
+-keepattributes Signature
+-keepattributes *Annotation*

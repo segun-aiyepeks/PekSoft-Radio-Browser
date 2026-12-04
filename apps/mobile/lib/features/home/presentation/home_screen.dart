@@ -294,12 +294,12 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
 
-                // Ad slot (clean solid Material surface)
+                // Live AdMob adaptive banner slot (auto-hides for Plus users)
                 if (home.entitlement.adsEnabled)
                   const SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.only(top: AppSpacing.sm),
-                      child: AdSlotPlaceholder(),
+                      child: AdMobBannerSlot(),
                     ),
                   ),
 

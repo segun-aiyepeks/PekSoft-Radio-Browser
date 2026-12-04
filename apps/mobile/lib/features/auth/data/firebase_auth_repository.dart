@@ -154,14 +154,27 @@ class FirebaseAuthRepository implements AuthRepository {
       }
       return Failure<AuthOutcome>(_mapFirebaseError(e));
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) {
+      final String desc = (e.description ?? '').trim();
+      final String lower = desc.toLowerCase();
+      final bool isGenuineCancel =
+          e.code == GoogleSignInExceptionCode.canceled &&
+          (desc.isEmpty ||
+              (lower.contains('cancel') &&
+                  !lower.contains('reauth') &&
+                  !lower.contains('developer') &&
+                  !lower.contains('28444') &&
+                  !lower.contains('[16]') &&
+                  !lower.contains('nocredential')));
+      if (isGenuineCancel) {
         return const Failure<AuthOutcome>(
           AppFailure.validation(message: 'Google sign-in was cancelled.'),
         );
       }
       return Failure<AuthOutcome>(
         AppFailure.validation(
-          message: e.description ?? 'Google sign-in failed.',
+          message: desc.isNotEmpty
+              ? 'Google sign-in failed: $desc'
+              : 'Google sign-in failed (${e.code.name}).',
         ),
       );
     } catch (e) {

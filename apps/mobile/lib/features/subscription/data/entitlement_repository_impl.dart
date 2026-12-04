@@ -4,6 +4,7 @@ import 'package:peksoft_radio/core/database/app_database.dart';
 import 'package:peksoft_radio/core/domain/result.dart';
 import 'package:peksoft_radio/core/network/api_client.dart';
 import 'package:peksoft_radio/features/auth/domain/auth_repository.dart';
+import 'package:peksoft_radio/features/subscription/domain/billing_service.dart';
 import 'package:peksoft_radio/features/subscription/domain/entitlement.dart';
 import 'package:peksoft_radio/features/subscription/domain/entitlement_repository.dart';
 import 'package:peksoft_radio/features/subscription/domain/feature_gate.dart';
@@ -50,6 +51,9 @@ class EntitlementRepositoryImpl implements EntitlementRepository {
 
     final Entitlement? cached = await _readCachedEntitlement();
     if (!_isSignedIn) {
+      if (cached != null && cached.source == EntitlementSource.googlePlay) {
+        return Success<Entitlement>(_normalizeExpiry(cached));
+      }
       final DateTime? rewardedUntil = cached?.rewardedPlusExpiresAt;
       final bool hasActiveReward =
           rewardedUntil != null && rewardedUntil.isAfter(_currentTime());
@@ -79,7 +83,7 @@ class EntitlementRepositoryImpl implements EntitlementRepository {
     }
 
     final Entitlement? cached = await _readCachedEntitlement();
-    if (!_isSignedIn || client == null) {
+    if (!_isSignedIn || client == null || !client.isRemoteConfigured) {
       final Entitlement fallback = _normalizeExpiry(
         cached ?? _defaultEntitlement,
       );
@@ -125,6 +129,37 @@ class EntitlementRepositoryImpl implements EntitlementRepository {
     );
     await _writeCachedEntitlement(updated);
     return Success<Entitlement>(updated);
+  }
+
+  @override
+  Future<Result<Entitlement>> grantLocalGooglePlaySubscription({
+    required String productId,
+    DateTime? expiresAt,
+  }) async {
+    final DateTime now = _currentTime();
+    final Entitlement? cached = await _readCachedEntitlement();
+    final DateTime resolvedExpiry =
+        expiresAt ??
+        now.add(
+          productId == BillingProductIds.plusAnnual
+              ? const Duration(days: 366)
+              : const Duration(days: 32),
+        );
+
+    final Entitlement updated = Entitlement(
+      tier: EntitlementTier.pro,
+      status: EntitlementStatus.active,
+      source: EntitlementSource.googlePlay,
+      maxFavourites: 999999,
+      maxCollections: 999999,
+      maxRecentlyPlayed: PlanFeatureGates.plus.maxRecentlyPlayed,
+      maxSongHistory: 999999,
+      adsEnabled: false,
+      expiresAt: resolvedExpiry,
+      rewardedPlusExpiresAt: cached?.rewardedPlusExpiresAt,
+    );
+    await _writeCachedEntitlement(updated);
+    return Success<Entitlement>(_normalizeExpiry(updated));
   }
 
   Entitlement _normalizeExpiry(Entitlement entitlement) {

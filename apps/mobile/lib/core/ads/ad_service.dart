@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:peksoft_radio/core/ads/ad_config.dart';
 import 'package:peksoft_radio/core/ads/ad_policy.dart';
 import 'package:peksoft_radio/core/domain/result.dart';
@@ -22,6 +23,10 @@ abstract interface class AdService {
   AdConsentStatus get consentStatus;
 
   bool get canRequestAds;
+
+  /// Emits `true` once Google Mobile Ads SDK is initialized and ready to serve
+  /// ad requests so mounted banner widgets can load immediately.
+  ValueListenable<bool> get adsReadyListenable;
 
   /// Runs Google's UMP consent gathering flow at launch where required (e.g.,
   /// EEA/UK) and initializes the Mobile Ads SDK once consent permits.

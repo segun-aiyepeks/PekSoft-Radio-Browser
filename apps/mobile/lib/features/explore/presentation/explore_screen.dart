@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:peksoft_radio/core/ads/ad_policy.dart';
+import 'package:peksoft_radio/core/di/providers.dart';
+import 'package:peksoft_radio/core/domain/result.dart';
 import 'package:peksoft_radio/core/theme/app_theme.dart';
 import 'package:peksoft_radio/core/theme/design_tokens.dart';
 import 'package:peksoft_radio/core/widgets/widgets.dart';
@@ -9,6 +14,7 @@ import 'package:peksoft_radio/features/catalog/domain/genre.dart';
 import 'package:peksoft_radio/features/catalog/domain/language.dart';
 import 'package:peksoft_radio/features/explore/presentation/view_models/explore_view_model.dart';
 import 'package:peksoft_radio/features/explore/presentation/world_radio_map_tab.dart';
+import 'package:peksoft_radio/features/subscription/domain/entitlement.dart';
 
 class ExploreScreen extends ConsumerWidget {
   const ExploreScreen({super.key});
@@ -71,13 +77,20 @@ class ExploreScreen extends ConsumerWidget {
                     ref.read(exploreViewModelProvider.notifier).refresh(),
               );
             }
-            return TabBarView(
-              physics: const NeverScrollableScrollPhysics(),
+            return Column(
               children: [
-                _CountriesTab(countries: explore.countries),
-                _GenresTab(genres: explore.genres),
-                _LanguagesTab(languages: explore.languages),
-                const WorldRadioMapTab(),
+                Expanded(
+                  child: TabBarView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: [
+                      _CountriesTab(countries: explore.countries),
+                      _GenresTab(genres: explore.genres),
+                      _LanguagesTab(languages: explore.languages),
+                      const WorldRadioMapTab(),
+                    ],
+                  ),
+                ),
+                const AdMobBannerSlot(showPlaceholderInTests: false),
               ],
             );
           },
@@ -87,13 +100,33 @@ class ExploreScreen extends ConsumerWidget {
   }
 }
 
-class _CountriesTab extends StatelessWidget {
+Future<void> _maybeShowBrowseInterstitial(WidgetRef ref) async {
+  try {
+    final adService = ref.read(adServiceProvider);
+    final Result<Entitlement> entRes = await ref
+        .read(entitlementRepositoryProvider)
+        .getEntitlement();
+    final Entitlement entitlement = switch (entRes) {
+      Success<Entitlement>(:final data) => data,
+      Failure<Entitlement>() => const Entitlement(),
+    };
+    await adService.showInterstitialIfEligible(
+      entitlement: entitlement,
+      route: '/explore',
+      trigger: AdBreakTrigger.completedBrowseFlow,
+    );
+  } catch (_) {
+    // Non-blocking ad trigger.
+  }
+}
+
+class _CountriesTab extends ConsumerWidget {
   const _CountriesTab({required this.countries});
 
   final List<Country> countries;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     if (countries.isEmpty) {
       return const EmptyState(
@@ -116,7 +149,10 @@ class _CountriesTab extends StatelessWidget {
             color: colors.surface,
             borderRadius: BorderRadius.circular(AppRadii.md),
             child: InkWell(
-              onTap: () => context.push('/country/${country.code}'),
+              onTap: () async {
+                await context.push('/country/${country.code}');
+                unawaited(_maybeShowBrowseInterstitial(ref));
+              },
               borderRadius: BorderRadius.circular(AppRadii.md),
               child: Container(
                 constraints: const BoxConstraints(
@@ -170,13 +206,13 @@ class _CountriesTab extends StatelessWidget {
   }
 }
 
-class _GenresTab extends StatelessWidget {
+class _GenresTab extends ConsumerWidget {
   const _GenresTab({required this.genres});
 
   final List<Genre> genres;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     if (genres.isEmpty) {
       return const EmptyState(
@@ -209,8 +245,10 @@ class _GenresTab extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadii.lg),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () =>
-                  context.push('/genre/${Uri.encodeComponent(genre.id)}'),
+              onTap: () async {
+                await context.push('/genre/${Uri.encodeComponent(genre.id)}');
+                unawaited(_maybeShowBrowseInterstitial(ref));
+              },
               borderRadius: BorderRadius.circular(AppRadii.lg),
               child: Stack(
                 fit: StackFit.expand,
