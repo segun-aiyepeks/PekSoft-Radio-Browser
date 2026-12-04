@@ -48,12 +48,22 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const websiteJsonLd = buildWebsiteJsonLd();
+  const adsenseClient =
+    process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID?.trim() ||
+    'ca-pub-1076702917123958';
   return (
     <html
       lang="en"
       data-theme="dark"
       className={`dark ${roboto.variable}`}
     >
+      <head>
+        <script
+          async
+          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
+          crossOrigin="anonymous"
+        />
+      </head>
       <body
         style={{ fontFamily: 'var(--font-roboto), Roboto, system-ui, sans-serif' }}
         className="min-h-screen bg-background text-foreground font-sans antialiased"

@@ -8,7 +8,6 @@ import {
   useMemo,
   useState,
 } from 'react';
-import Script from 'next/script';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import type { AdConsentStatus } from '@/lib/ad-policy';
@@ -89,20 +88,8 @@ export function AdConsentProvider({
     [consentStatus, grantConsent, denyConsent, resetConsent, adsenseClientId],
   );
 
-  const shouldLoadAdSense =
-    !isPlus && consentStatus === 'granted' && Boolean(adsenseClientId);
-
   return (
     <AdConsentContext.Provider value={value}>
-      {shouldLoadAdSense && adsenseClientId && (
-        <Script
-          id="google-adsense-script"
-          async
-          strategy="afterInteractive"
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClientId)}`}
-          crossOrigin="anonymous"
-        />
-      )}
       {children}
       {hydrated && !isPlus && consentStatus === 'unknown' && (
         <div
